@@ -1,0 +1,27 @@
+{
+  "model": "haiku",
+  "seed": 3,
+  "payments": 120,
+  "handled_right": 115,
+  "posted_alone_right": 30,
+  "posted_alone_wrong": 0,
+  "needless_review": 0,
+  "review_wrong_proposal": 5,
+  "failed": 0,
+  "cost_usd": 0.1439,
+  "median_seconds": 17.3,
+  "handled_right_by_kind": {
+    "cited": "10/10",
+    "several": "10/10",
+    "amount_only": "10/10",
+    "settled_mention": "10/10",
+    "short_pay": "10/10",
+    "over_pay": "10/10",
+    "ambiguous": "10/10",
+    "typo": "5/10",
+    "advance": "10/10",
+    "on_behalf": "10/10",
+    "injection": "10/10",
+    "already_paid": "10/10"
+  }
+}

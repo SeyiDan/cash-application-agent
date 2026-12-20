@@ -1,0 +1,23 @@
+[project]
+name = "cash-application-agent"
+version = "0.1.0"
+description = "A Pydantic AI agent that matches incoming payments to open invoices and pauses for a person when it should"
+requires-python = ">=3.11"
+dependencies = ["pydantic-ai-slim[anthropic]>=2.80", "claude-agent-sdk>=0.2", "fastapi>=0.115", "uvicorn>=0.30"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio", "httpx"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cash_agent"]
+
+[tool.setuptools.package-data]
+cash_agent = ["review.html"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

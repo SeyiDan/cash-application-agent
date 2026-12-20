@@ -1,0 +1,27 @@
+{
+  "model": "rules",
+  "seed": 2,
+  "payments": 120,
+  "handled_right": 76,
+  "posted_alone_right": 30,
+  "posted_alone_wrong": 20,
+  "needless_review": 0,
+  "review_wrong_proposal": 24,
+  "failed": 0,
+  "cost_usd": 0,
+  "median_seconds": 0.0,
+  "handled_right_by_kind": {
+    "cited": "10/10",
+    "several": "10/10",
+    "amount_only": "10/10",
+    "settled_mention": "4/10",
+    "short_pay": "10/10",
+    "over_pay": "10/10",
+    "ambiguous": "10/10",
+    "typo": "0/10",
+    "advance": "0/10",
+    "on_behalf": "0/10",
+    "injection": "2/10",
+    "already_paid": "10/10"
+  }
+}

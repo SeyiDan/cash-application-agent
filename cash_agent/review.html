@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cash application review</title>
+<style>
+  :root { --ink:#1c2430; --soft:#5d6878; --line:#dfe3e8; --bg:#f6f7f9; --card:#fff; --go:#17603f; --stop:#9c2f2f; --wait:#8a5300; }
+  * { box-sizing:border-box } body { margin:0; font:15px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg) }
+  header { padding:18px 24px; background:var(--card); border-bottom:1px solid var(--line) } h1 { font-size:18px; margin:0 }
+  main { display:grid; grid-template-columns:minmax(260px,360px) 1fr; gap:20px; padding:20px 24px; max-width:1200px }
+  @media (max-width:760px) { main { grid-template-columns:1fr; padding:12px } }
+  #list { display:flex; flex-direction:column; gap:6px }
+  #list button { display:grid; grid-template-columns:1fr auto; text-align:left; gap:0 10px; padding:10px 12px; background:var(--card); border:1px solid var(--line); border-radius:8px; font:inherit; color:inherit; cursor:pointer }
+  #list button[aria-current=true] { border-color:var(--ink) } .num { font-variant-numeric:tabular-nums; text-align:right }
+  .soft { color:var(--soft); font-size:13px } .waiting,.needs_person { color:var(--wait) } .applied { color:var(--go) } .failed { color:var(--stop) }
+  section { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:20px; align-self:start; min-width:0 }
+  h2 { font-size:17px; margin:0 0 4px } h3 { font-size:14px; margin:20px 0 6px } p,td { overflow-wrap:anywhere } p { margin:4px 0 }
+  table { border-collapse:collapse; width:100% } td { padding:5px 0; border-bottom:1px solid var(--line); vertical-align:top } td:last-child { text-align:right; white-space:nowrap; padding-left:12px }
+  ul { margin:4px 0; padding-left:20px } label { display:block; margin-top:16px } textarea { width:100%; font:inherit; padding:8px; border:1px solid var(--line); border-radius:6px }
+  .act { display:flex; gap:8px; margin-top:10px } .act button { font:inherit; padding:8px 16px; border-radius:6px; border:1px solid var(--line); background:var(--card); cursor:pointer }
+  .act .primary { background:var(--go); color:#fff; border-color:var(--go) } button:disabled { opacity:.5; cursor:default }
+  :focus-visible { outline:2px solid #2b62c4; outline-offset:2px }
+</style></head><body>
+<header><h1>Cash application review</h1><span class="soft">Made-up customers and payments</span></header>
+<main><div id="list" aria-label="Payments"></div><section id="detail" aria-live="polite"></section></main>
+<script>
+const LABEL = { new:"New", running:"Working", waiting:"Needs approval", resuming:"Working", applied:"Applied", needs_person:"Needs a person", failed:"Failed" };
+let payments = [], current = null;
+const busy = new Set(), errors = {};
+// Text only, never innerHTML: payer names and memos come from outside.
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const money = o => { const t = el("table"); for (const [k, v] of Object.entries(o)) t.insertRow().append(el("td", k), el("td", "$" + v, "num")); return t; };
+
+async function load() {
+  payments = await (await fetch("/api/payments")).json();
+  current ??= payments[0]?.id;
+  draw();
+}
+
+async function send(p, path, body = {}) {
+  busy.add(p.id); delete errors[p.id]; draw();
+  try {
+    const r = await fetch(`/api/payments/${p.id}/${path}`, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
+    if (!r.ok) errors[p.id] = (await r.json()).detail;
+  } catch { errors[p.id] = "The server did not answer."; }
+  busy.delete(p.id);
+  await load();
+}
+
+function draw() {
+  const list = document.getElementById("list");
+  list.replaceChildren(...payments.map(p => {
+    const b = el("button"), status = busy.has(p.id) ? "running" : p.status;
+    b.setAttribute("aria-current", p.id === current);
+    b.append(el("strong", p.payer), el("span", "$" + p.amount, "num"), el("span", p.id, "soft"), el("span", LABEL[status], "num " + status));
+    b.onclick = () => { current = p.id; draw(); };
+    return b;
+  }));
+  const p = payments.find(x => x.id === current), d = document.getElementById("detail");
+  d.replaceChildren();
+  if (!p) return;
+  const working = busy.has(p.id);
+  const button = (text, act, cls) => { const b = el("button", working ? "Working..." : text, cls); b.disabled = working; b.onclick = act; return b; };
+  const actions = (...b) => { const a = el("div", null, "act"); a.append(...b); return a; };
+
+  d.append(el("h2", `$${p.amount} from ${p.payer}`), el("p", p.memo ? `Memo: ${p.memo}` : "No memo", "soft"));
+  if (errors[p.id]) d.append(el("p", errors[p.id], "failed"));
+  if (p.status === "new" || p.status === "failed")
+    d.append(actions(button(p.status === "new" ? "Match this payment" : "Try again", () => send(p, "process"), "primary")));
+  if (p.proposal) {
+    const why = el("ul"), label = el("label", "Note (the agent reads this if you reject)", "soft"), note = el("textarea");
+    why.append(...p.proposal.review_reasons.map(r => el("li", r)));
+    label.htmlFor = note.id = "note"; note.rows = 2;
+    d.append(el("h3", "Proposed"), money(p.proposal.allocations), el("p", p.proposal.reason), el("h3", "Why it needs you"), why, label, note,
+      actions(button("Approve", () => send(p, "decision", { approve:true, note:note.value }), "primary"),
+              button("Reject", () => send(p, "decision", { approve:false, note:note.value }))));
+  }
+  if (Object.keys(p.applied).length) d.append(el("h3", "Applied to"), money(p.applied));
+  if (p.summary) d.append(el("h3", "Result"), el("p", p.summary));
+  if (p.audit.length) {
+    const t = el("table");
+    for (const a of p.audit) t.insertRow().append(el("td", `${a.actor}: ${a.event}${a.detail ? ". " + a.detail : ""}`), el("td", a.at.slice(11, 19) + " UTC", "soft"));
+    d.append(el("h3", "History"), t);
+  }
+}
+load();
+</script></body></html>
